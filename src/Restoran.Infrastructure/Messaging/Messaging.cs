@@ -64,7 +64,8 @@ public class SmsSender : ISmsSender
 
 /// <summary>
 /// E-kiri. Seadistus "Email": { "Host", "Port", "User", "Password", "From" } (nt Gmail + rakenduse parool).
-/// Kui seadistust pole, salvestatakse kiri HTML-failina kausta outbox – selle saab brauseris avada.
+/// Kui seadistust pole (Host, User ja Password), salvestatakse kiri HTML-failina kausta outbox – selle saab brauseris avada.
+/// Kui saatmine ebaõnnestub (nt vale parool), broneering ei katke: viga logitakse ja kiri salvestatakse outbox-i.
 /// </summary>
 public class EmailSender : IEmailSender
 {
@@ -81,23 +82,40 @@ public class EmailSender : IEmailSender
     public async Task SendAsync(string to, string subject, string html)
     {
         var host = _config["Email:Host"];
-        if (string.IsNullOrWhiteSpace(host))
+        var user = _config["Email:User"];
+        var password = _config["Email:Password"];
+        if (string.IsNullOrWhiteSpace(host) || string.IsNullOrWhiteSpace(user) || string.IsNullOrWhiteSpace(password))
         {
-            Directory.CreateDirectory(_outbox);
-            var file = Path.Combine(_outbox, $"email-{DateTime.Now:yyyyMMdd-HHmmss}-{to.Replace('@', '_')}.html");
-            await File.WriteAllTextAsync(file, html);
+            var file = await SaveToOutbox(to, html);
             _logger.LogInformation("E-kiri (demo) → {To}: {Subject}. Fail: {File}", to, subject, file);
             return;
         }
 
-        using var client = new SmtpClient(host, int.TryParse(_config["Email:Port"], out var p) ? p : 587)
+        try
         {
-            EnableSsl = true,
-            Credentials = new NetworkCredential(_config["Email:User"], _config["Email:Password"])
-        };
-        using var message = new MailMessage(_config["Email:From"] ?? _config["Email:User"]!, to, subject, html) { IsBodyHtml = true };
-        await client.SendMailAsync(message);
-        _logger.LogInformation("E-kiri saadetud → {To}: {Subject}", to, subject);
+            using var client = new SmtpClient(host, int.TryParse(_config["Email:Port"], out var p) ? p : 587)
+            {
+                EnableSsl = true,
+                Credentials = new NetworkCredential(user, password)
+            };
+            var from = string.IsNullOrWhiteSpace(_config["Email:From"]) ? user : _config["Email:From"]!;
+            using var message = new MailMessage(new MailAddress(from, "Argent"), new MailAddress(to)) { Subject = subject, Body = html, IsBodyHtml = true };
+            await client.SendMailAsync(message);
+            _logger.LogInformation("E-kiri saadetud → {To}: {Subject}", to, subject);
+        }
+        catch (Exception ex) when (ex is SmtpException or FormatException or InvalidOperationException)
+        {
+            var file = await SaveToOutbox(to, html);
+            _logger.LogError(ex, "E-kirja saatmine ebaõnnestus → {To}: {Subject}. Koopia: {File}", to, subject, file);
+        }
+    }
+
+    private async Task<string> SaveToOutbox(string to, string html)
+    {
+        Directory.CreateDirectory(_outbox);
+        var file = Path.Combine(_outbox, $"email-{DateTime.Now:yyyyMMdd-HHmmss}-{to.Replace('@', '_')}.html");
+        await File.WriteAllTextAsync(file, html);
+        return file;
     }
 }
 

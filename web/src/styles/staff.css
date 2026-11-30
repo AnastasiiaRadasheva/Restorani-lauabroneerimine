@@ -365,3 +365,6 @@
   .stats-tiles, .stats-grid { grid-template-columns: 1fr; }
   .bar-row { grid-template-columns: 96px 1fr 36px; }
 }
+
+/* Telefonibroneering: saali plaan laua valimiseks */
+.phone-plan { display: flex; flex-direction: column; gap: 10px; margin: 4px 0 16px; }

@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom'
 import { api, qs } from '../api'
 import { eventTitle } from '../eventText'
 import { useTr } from '../staff'
-import { money, toIsoDate, ZONE_KEY } from '../utils'
+import { EDGE_KEY, money, pickZone, stageOf, toIsoDate, ZONE_KEY, zonesOf } from '../utils'
+import FloorPlan, { FloorLegend, spotText } from '../components/FloorPlan'
 import { useMenu } from '../components/booking/GastronomySection'
 import { useExtrasCatalog } from '../components/booking/EveningDetails'
 import { StaffSignup } from './AdminEvents'
@@ -58,11 +59,19 @@ export default function PhoneBooking() {
   useEffect(() => {
     if (!b.restaurantId || !b.time) return setTables([])
     api('/api/tables/available' + qs({ restaurantId: b.restaurantId, date: b.date, time: b.time, guests: b.guests, showAll: true }))
-      .then((a) => setTables(a.tables.filter((t) => t.isFree && t.fitsGuests)))
+      // Kõik lauad: hõivatud ja liiga väikesed on näha, kuid neid valida ei saa
+      .then((a) => setTables(a.tables))
       .catch(() => setTables([]))
   }, [b.restaurantId, b.date, b.time, b.guests])
 
   const set = (f) => (e) => setB({ ...b, [f]: e.target.value })
+
+  // Laua olek plaanil ja nimekirjas: vaba / hõivatud / liiga väike / valitud
+  const [zone, setZone] = useState('Hall')
+  const tableState = (t) => (String(t.id) === String(b.tableId) ? 'selected' : !t.isFree ? 'busy' : !t.fitsGuests ? 'small' : 'free')
+  const planTables = tables.map((t) => ({ ...t, state: tableState(t) }))
+  const restaurant = restaurants.find((r) => String(r.id) === String(b.restaurantId))
+  const shownZone = pickZone(tables, zone)
 
   async function save(e) {
     e.preventDefault()
@@ -196,11 +205,45 @@ export default function PhoneBooking() {
           </div>
           <label className="field">
             {tr('Laud (tühi = metrdotel valib)', 'Стол (пусто = выберет метрдотель)', 'Table (empty = maître d’ chooses)')}
-            <select value={b.tableId} onChange={set('tableId')}>
-              <option value="">—</option>
-              {tables.map((t) => <option key={t.id} value={t.id}>{t.number} · {t.seats} · {tr.t(ZONE_KEY[t.location])}{t.spot ? ` · ${t.spot}` : ''}</option>)}
+            <select value={b.tableId} onChange={set('tableId')} disabled={!b.time}>
+              <option value="">{b.time ? '—' : tr('Valige enne aeg', 'Сначала выберите время', 'Choose a time first')}</option>
+              {planTables.map((t) => (
+                <option key={t.id} value={t.id} disabled={t.state === 'busy' || t.state === 'small'}>
+                  {t.number} · {t.seats} · {tr.t(ZONE_KEY[t.location])}{t.spot ? ` · ${spotText(t.spot, tr.lang)}` : ''}
+                  {t.state === 'busy' ? ` — ${tr('hõivatud', 'занят', 'taken')}` : t.state === 'small' ? ` — ${tr('liiga väike', 'мало мест', 'too small')}` : ''}
+                </option>
+              ))}
             </select>
           </label>
+          {b.time && restaurant && tables.length > 0 && (
+            <div className="phone-plan">
+              <div className="zone-tabs" role="tablist">
+                {zonesOf(tables).map((z) => (
+                  <button key={z} type="button" role="tab" aria-selected={shownZone === z} className={shownZone === z ? 'on' : ''} onClick={() => setZone(z)}>
+                    {tr.t(ZONE_KEY[z])}
+                  </button>
+                ))}
+              </div>
+              <FloorPlan
+                tables={planTables}
+                zone={shownZone}
+                bar={{ x: restaurant.barX, y: restaurant.barY, width: restaurant.barWidth, height: restaurant.barHeight }}
+                stage={stageOf(restaurant)}
+                stageLabel={tr.t('plan.stage')}
+                edgeLabel={tr.t(EDGE_KEY[shownZone])}
+                entranceLabel={shownZone === 'Upstairs' ? tr.t('booking.stairs') : tr.t('booking.entrance')}
+                barLabel={tr.t('booking.bar')}
+                seatsLabel={(n) => tr.t('booking.seats', { n })}
+                onSelect={(t) => setB({ ...b, tableId: String(t.id) === String(b.tableId) ? '' : String(t.id) })}
+              />
+              <FloorLegend items={[
+                ['free', tr('vaba', 'свободен', 'free')],
+                ['busy', tr('hõivatud', 'занят', 'taken')],
+                ['small', tr('liiga väike', 'мало мест', 'too small')],
+                ['selected', tr('valitud', 'выбран', 'selected')],
+              ]} />
+            </div>
+          )}
           <label className="field">{tr('Soovid', 'Пожелания', 'Requests')}<textarea rows={2} value={b.specialRequest} onChange={set('specialRequest')} /></label>
           <p className="small muted">{tr(
             'Personal ei maksa. Kui valite laua kliendi soovil, on laua valik 30 € (tipptunnil 18–20 40 €) – klient saab makselingi. Kui laua valib metrdotel, kinnitub broneering kohe.',
