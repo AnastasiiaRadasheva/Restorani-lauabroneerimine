@@ -6,11 +6,11 @@ namespace Restoran.Application.DTOs;
 /// <summary>Registreerimine (uus kasutaja saab rolli Customer).</summary>
 public class RegisterDto
 {
-    /// <example>Mari Maasikas</example>
+    /// <example>Kadri Lepik</example>
     [Required, StringLength(100, MinimumLength = 2)]
     public string Name { get; set; } = "";
 
-    /// <example>mari@example.com</example>
+    /// <example>kadri.lepik@example.com</example>
     [Required, EmailAddress, StringLength(200)]
     public string Email { get; set; } = "";
 

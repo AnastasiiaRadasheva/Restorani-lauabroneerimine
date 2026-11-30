@@ -15,7 +15,7 @@ Need kontod luuakse automaatselt esimesel käivitamisel (`DbSeeder`). Kui andmeb
 | Nimi | E-post |
 |---|---|
 | Kati Klient | klient@restoran.ee |
-| Jaan Tamm | jaan@example.com |
+| Rasmus Kivi | rasmus@example.com |
 | Liis Kask | liis@example.com |
 | Peeter Saar | peeter@example.com |
 | Anna Mägi | anna@example.com |

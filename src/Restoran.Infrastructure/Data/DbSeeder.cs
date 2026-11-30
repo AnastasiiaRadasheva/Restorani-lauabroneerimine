@@ -18,11 +18,11 @@ public static class DbSeeder
             var users = new[]
             {
                 new User { Name = "Admin", Email = "admin@restoran.ee", Role = UserRole.Admin },
-                new User { Name = "Mari Teenindaja", Email = "waiter@restoran.ee", Role = UserRole.Waiter },
+                new User { Name = "Grete Teenindaja", Email = "waiter@restoran.ee", Role = UserRole.Waiter },
                 new User { Name = "Kati Klient", Email = "klient@restoran.ee", Phone = "+372 5555 1234", Role = UserRole.Customer },
                 new User { Name = "Worker teenus", Email = "service@restoran.ee", Role = UserRole.Service },
                 // Näidiskliendid statistika jaoks
-                new User { Name = "Jaan Tamm", Email = "jaan@example.com", Phone = "+372 5111 1111", Role = UserRole.Customer },
+                new User { Name = "Rasmus Kivi", Email = "rasmus@example.com", Phone = "+372 5111 1111", Role = UserRole.Customer },
                 new User { Name = "Liis Kask", Email = "liis@example.com", Phone = "+372 5222 2222", Role = UserRole.Customer },
                 new User { Name = "Peeter Saar", Email = "peeter@example.com", Phone = "+372 5333 3333", Role = UserRole.Customer },
                 new User { Name = "Anna Mägi", Email = "anna@example.com", Phone = "+372 5444 4444", Role = UserRole.Customer },

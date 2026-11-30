@@ -13,11 +13,11 @@ public class NewCustomerDto
     [RegularExpression("^(et|ru|en)$")]
     public string? Language { get; set; }
 
-    /// <example>Mari Maasikas</example>
+    /// <example>Artjom Volkov</example>
     [Required, StringLength(100, MinimumLength = 2)]
     public string Name { get; set; } = "";
 
-    /// <example>mari@example.com</example>
+    /// <example>artjom.volkov@example.com</example>
     [Required, EmailAddress, StringLength(200)]
     public string Email { get; set; } = "";
 

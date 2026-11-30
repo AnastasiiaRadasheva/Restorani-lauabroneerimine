@@ -147,7 +147,7 @@ public static class SwaggerMain
                      : context.ApiDescription.RelativePath!.StartsWith("api/tables") ? FreeDate(scopes) : "";
             foreach (var p in operation.Parameters.OfType<OpenApiParameter>())
             {
-                JsonNode? example = p.Name.ToLowerInvariant() switch
+                JsonNode? example = (p.Name ?? "").ToLowerInvariant() switch
                 {
                     "restaurantid" => 1,
                     "date" when p.In == ParameterLocation.Query && method == "GET" && context.ApiDescription.RelativePath!.StartsWith("api/tables") => date,
@@ -270,18 +270,24 @@ public static class SwaggerMain
     /// </summary>
     public class DatesFilter(IServiceScopeFactory scopes) : ISchemaFilter
     {
+        // Registreerimise näite nimed (eesti ja vene), et andmebaasi ei tekiks palju sama nimega kontosid
+        public static readonly string[] FirstNames = ["Kadri", "Rasmus", "Grete", "Artjom", "Helena", "Oskar", "Liisa", "Daniil", "Kertu", "Timur", "Eliise", "Nikita", "Merilin", "Kevin", "Polina", "Sander"];
+        public static readonly string[] LastNames = ["Lepik", "Kivi", "Rebane", "Volkov", "Ilves", "Orlova", "Kask", "Sokolov", "Põder", "Smirnova", "Mänd", "Kuznetsov", "Tamme", "Ivanova", "Lill", "Pärn"];
+        public static string Latin(string s) => s.ToLowerInvariant().Replace("ä", "a").Replace("ö", "o").Replace("õ", "o").Replace("ü", "u");
+
         public void Apply(IOpenApiSchema schema, SchemaFilterContext context)
         {
             if (schema is not OpenApiSchema s || s.Properties is null) return;
             var date = DateOnly.FromDateTime(DateTime.Today.AddDays(7)).ToString("yyyy-MM-dd");
-            // Registreerimise näide: iga kord uus e-post ja telefon, et Execute ei annaks "juba olemas"
+            // Registreerimise näide: iga kord juhuslik nimi, uus e-post ja telefon, et Execute ei annaks "juba olemas"
             if (context.Type == typeof(Restoran.Application.DTOs.RegisterDto))
             {
                 var n = DateTime.Now.ToString("MMddHHmmss");
+                var (first, last) = (FirstNames[Random.Shared.Next(FirstNames.Length)], LastNames[Random.Shared.Next(LastNames.Length)]);
                 s.Example = new JsonObject
                 {
-                    ["name"] = "Mari Maasikas",
-                    ["email"] = $"mari.{n}@example.com",
+                    ["name"] = $"{first} {last}",
+                    ["email"] = $"{Latin(first)}.{Latin(last)}.{n}@example.com",
                     ["phone"] = $"+372 5{n.Substring(3, 3)} {n.Substring(6, 4)}",
                     ["password"] = "Parool123!",
                     ["role"] = "Customer",
@@ -454,17 +460,25 @@ public static class SwaggerMain
     }
 
     /// <summary>
-    /// Swagger UI päringu vahelüli: kui registreerimise kehas on näite e-post (mari.NUMBER@example.com),
-    /// asendatakse number ja telefon saatmise hetkel uutega. Kasutaja enda sisestatud andmeid ei muudeta.
+    /// Swagger UI päringu vahelüli: kui registreerimise kehas on näite e-post (eesnimi.perenimi.NUMBER@example.com),
+    /// valitakse saatmise hetkel uus juhuslik nimi, e-post ja telefon. Kasutaja enda sisestatud andmeid ei muudeta.
     /// </summary>
-    public const string RegisterInterceptor = """
+    public static string RegisterInterceptor => RegisterInterceptorTemplate
+        .Replace("__FIRST__", System.Text.Json.JsonSerializer.Serialize(DatesFilter.FirstNames))
+        .Replace("__LAST__", System.Text.Json.JsonSerializer.Serialize(DatesFilter.LastNames));
+
+    private const string RegisterInterceptorTemplate = """
         (req) => {
           try {
             if (req.method === 'POST' && /\/api\/auth\/register$/.test(req.url) && typeof req.body === 'string') {
               const b = JSON.parse(req.body);
-              if (/^mari\.\d+@example\.com$/.test(b.email || '')) {
+              if (/^[a-z]+\.[a-z]+\.\d+@example\.com$/.test(b.email || '')) {
                 const n = String(Date.now()).slice(-10);
-                b.email = 'mari.' + n + '@example.com';
+                const pick = (l) => l[Math.floor(Math.random() * l.length)];
+                const first = pick(__FIRST__), last = pick(__LAST__);
+                const latin = (x) => x.toLowerCase().replace(/ä/g, 'a').replace(/[öõ]/g, 'o').replace(/ü/g, 'u');
+                b.name = first + ' ' + last;
+                b.email = latin(first) + '.' + latin(last) + '.' + n + '@example.com';
                 b.phone = '+372 5' + n.slice(3, 6) + ' ' + n.slice(6, 10);
                 req.body = JSON.stringify(b);
               }
