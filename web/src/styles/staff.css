@@ -370,3 +370,6 @@
 
 /* Telefonibroneering: saali plaan laua valimiseks */
 .phone-plan { display: flex; flex-direction: column; gap: 10px; margin: 4px 0 16px; }
+
+/* Telefonibroneering: sama e-postiga klient on juba olemas */
+.known-guest { margin: -4px 0 4px; padding: 8px 12px; border-left: 3px solid var(--ox); background: var(--paper); color: var(--ink); }

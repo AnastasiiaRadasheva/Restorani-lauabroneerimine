@@ -84,7 +84,25 @@ public class CustomerService : ICustomerService
 
         var email = dto.Email.Trim().ToLowerInvariant();
         var same = await _users.GetByEmailAsync(email);
-        if (same is not null) return ToDto(same); // sama e-postiga klient on juba olemas
+        if (same is not null)
+        {
+            // Sama e-postiga klient on juba olemas – broneering lisatakse tema kontole (teist kontot ei looda).
+            // Kui nime asemel oli e-post, võtame personali sisestatud nime.
+            var changed = false;
+            if (same.Name.Contains('@') && !string.IsNullOrWhiteSpace(dto.Name) && !dto.Name.Contains('@'))
+            {
+                same.Name = dto.Name.Trim();
+                changed = true;
+            }
+            // Parooli pole veel loodud ja link on aegunud – uus link, et kirjas oleks „Looge parool“
+            if (!same.PasswordSet && !same.HasValidPasswordToken(DateTime.Now))
+            {
+                same.IssuePasswordToken(DateTime.Now);
+                changed = true;
+            }
+            if (changed) await _users.SaveChangesAsync();
+            return ToDto(same);
+        }
         if (!string.IsNullOrWhiteSpace(dto.Phone) && await _users.GetByPhoneAsync(dto.Phone) is not null)
             throw new ConflictException("Selle telefoninumbriga klient on juba olemas – leidke ta otsingust.");
 

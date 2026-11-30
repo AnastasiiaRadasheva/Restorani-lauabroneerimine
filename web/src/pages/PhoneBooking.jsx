@@ -66,6 +66,17 @@ export default function PhoneBooking() {
 
   const set = (f) => (e) => setB({ ...b, [f]: e.target.value })
 
+  // „Uus klient“: kas sama e-postiga klient on juba olemas? Siis broneering lisatakse tema kontole.
+  const [known, setKnown] = useState(null)
+  useEffect(() => {
+    const email = newCustomer.email.trim().toLowerCase()
+    if (!isNew || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return setKnown(null)
+    const timer = setTimeout(() => api('/api/customers' + qs({ search: email }))
+      .then((l) => setKnown(l.find((c) => c.email.toLowerCase() === email) ?? null))
+      .catch(() => setKnown(null)), 300)
+    return () => clearTimeout(timer)
+  }, [isNew, newCustomer.email])
+
   // Laua olek plaanil ja nimekirjas: vaba / hõivatud / liiga väike / valitud
   const [zone, setZone] = useState('Hall')
   const tableState = (t) => (String(t.id) === String(b.tableId) ? 'selected' : !t.isFree ? 'busy' : !t.fitsGuests ? 'small' : 'free')
@@ -176,6 +187,14 @@ export default function PhoneBooking() {
             <>
               <label className="field">{tr('Ees- ja perekonnanimi', 'Имя и фамилия', 'Full name')}<input value={newCustomer.name} onChange={(e) => setNewCustomer({ ...newCustomer, name: e.target.value })} /></label>
               <label className="field">E-mail<input type="email" value={newCustomer.email} onChange={(e) => setNewCustomer({ ...newCustomer, email: e.target.value })} /></label>
+              {known && (
+                <p className="small known-guest">
+                  {tr('See klient on juba olemas', 'Гость с такой почтой уже есть', 'This guest already exists')}: <strong>{known.name}</strong>{known.phone ? ` · ${known.phone}` : ''}.{' '}
+                  {known.passwordSet
+                    ? tr('Broneering lisatakse tema kontole, kirjas on ainult broneering.', 'Бронь добавится в его аккаунт, в письме будет только бронь.', 'The booking is added to their account; the e-mail has only the booking.')
+                    : tr('Broneering lisatakse tema kontole, kirjas on ka link parooli loomiseks.', 'Бронь добавится в его аккаунт, в письме будет и ссылка для создания пароля.', 'The booking is added to their account; the e-mail also has a link to create a password.')}
+                </p>
+              )}
               <label className="field">{tr('Telefon', 'Телефон', 'Phone')}<input value={newCustomer.phone} onChange={(e) => setNewCustomer({ ...newCustomer, phone: e.target.value })} placeholder="+372 …" /></label>
               <label className="field">{tr('Kliendi keel (SMS ja e-kiri)', 'Язык гостя (SMS и письма)', 'Guest language (SMS and e-mail)')}
                 <select value={newCustomer.language} onChange={(e) => setNewCustomer({ ...newCustomer, language: e.target.value })}>
