@@ -28,13 +28,21 @@ public class AuthService : IAuthService
         var existing = await _users.GetByEmailAsync(email);
         if (existing is not null)
         {
-            // Konto lõi personal (broneering telefoni teel) – saadame lingi parooli loomiseks, broneeringud jäävad alles
-            if (!existing.PasswordSet)
+            // Konto lõi personal (broneering telefoni teel või vestlusest) ja parooli veel pole:
+            // registreerimine võtab selle konto üle – varasemad broneeringud samal e-postil on kohe kontos näha.
+            if (!existing.PasswordSet && existing.Role == UserRole.Customer)
             {
-                if (!existing.HasValidPasswordToken(DateTime.Now)) existing.IssuePasswordToken(DateTime.Now);
+                if (!string.IsNullOrWhiteSpace(dto.Phone) && await _users.GetByPhoneAsync(dto.Phone, existing.Id) is not null)
+                    throw new ConflictException("Selle telefoninumbriga konto on juba olemas. Logige sisse oma kontoga.");
+                existing.Name = dto.Name.Trim();
+                if (!string.IsNullOrWhiteSpace(dto.Phone)) existing.Phone = dto.Phone.Trim();
+                existing.PasswordHash = _passwords.Hash(existing, dto.Password);
+                existing.PasswordSet = true;
+                existing.PasswordToken = null;
+                existing.PasswordTokenExpires = null;
+                existing.Language = L.Norm(_current.Language);
                 await _users.SaveChangesAsync();
-                await _messenger.SendPasswordLinkAsync(existing.Id);
-                throw new ConflictException("Selle e-postiga on meil juba konto. Saatsime Teie e-postile lingi parooli loomiseks.");
+                return CreateResponse(existing);
             }
             throw new ConflictException("Selle e-postiga kasutaja on juba olemas.");
         }

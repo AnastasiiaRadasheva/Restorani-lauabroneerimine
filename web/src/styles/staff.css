@@ -318,7 +318,9 @@
 .cc-when { display: flex; flex-direction: column; white-space: nowrap; }
 .cc-when span { color: var(--muted); font-size: 14px; }
 .cc-what { display: flex; flex-direction: column; gap: 2px; font-size: 15px; }
-.cc-actions { display: flex; gap: 6px; }
+.cc-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+/* Keskmisel ekraanil (nt 1024 px) lähevad nupud uuele reale, et rida ei läheks ekraanist välja */
+@media (max-width: 1280px) { .cc-row { grid-template-columns: 1fr auto; } .cc-actions { grid-column: 1 / -1; } }
 @media (max-width: 1000px) { .cc-grid { grid-template-columns: 1fr; } .cc-card { position: static; } .cc-row { grid-template-columns: 1fr auto; } .cc-actions { grid-column: 1 / -1; } }
 
 /* Broneeringu vaade personalile: mida külaline soovis */
@@ -365,3 +367,9 @@
   .stats-tiles, .stats-grid { grid-template-columns: 1fr; }
   .bar-row { grid-template-columns: 96px 1fr 36px; }
 }
+
+/* Telefonibroneering: saali plaan laua valimiseks */
+.phone-plan { display: flex; flex-direction: column; gap: 10px; margin: 4px 0 16px; }
+
+/* Telefonibroneering: sama e-postiga klient on juba olemas */
+.known-guest { margin: -4px 0 4px; padding: 8px 12px; border-left: 3px solid var(--ox); background: var(--paper); color: var(--ink); }

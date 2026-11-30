@@ -26,7 +26,7 @@ public class TablesController : ControllerBase
     /// message (lühike tekst) ja suggestedTableNumber (pakutud laud). Seejärel kõik restorani lauad:
     /// Loendis on ainult vabad ja piisavalt suured lauad. Broneering kestab 2 tundi.
     ///
-    /// restaurantId on kohustuslik: 1 – Vanalinn, 2 – Kalamaja, 3 – Kadriorg.
+    /// restaurantId: 1 – Vanalinn, 2 – Kalamaja, 3 – Kadriorg. Kui see puudub (nagu ülesande näites), kasutatakse esimest restorani (Vanalinn).
     ///
     /// Näide: GET /api/tables/available?date=2027-01-15&amp;time=19:00&amp;guests=4
     /// või GET /api/tables/available?restaurantId=2&amp;date=2027-01-15&amp;time=19:00&amp;guests=4
@@ -38,7 +38,8 @@ public class TablesController : ControllerBase
     public async Task<ActionResult<AvailabilityDto>> Available(
         [FromQuery] int? restaurantId, [FromQuery] DateOnly date, [FromQuery] TimeOnly time, [FromQuery] int guests, [FromQuery] bool showAll = false)
     {
-        var a = await _reservations.GetAvailabilityAsync(Rid(restaurantId, required: true), date, time, guests);
+        // Ülesande aadress GET /api/tables/available?date=&time=&guests= töötab ka ilma restoranita (esimene restoran)
+        var a = await _reservations.GetAvailabilityAsync(Rid(restaurantId), date, time, guests);
         // Vaikimisi ainult vabad ja piisavalt suured lauad; sait küsib saali plaani jaoks kõik (showAll=true)
         return Ok(showAll ? a : a with { Tables = a.Tables.Where(t => t.IsFree && t.FitsGuests).ToList() });
     }

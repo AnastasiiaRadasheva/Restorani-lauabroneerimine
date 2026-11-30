@@ -33,4 +33,7 @@ public interface IBookingMessenger
 
     /// <summary>Personali sõnum kliendile SMS-i ja e-kirjaga (nt restoran on suletud).</summary>
     Task SendStaffMessageAsync(int userId, string restaurantName, DateTime startTime, string text);
+
+    /// <summary>Restoran kirjutas kliendile (vestlus või broneeringu sõnum): e-kiri „Teile on uus sõnum“ ja nupp lugemiseks.</summary>
+    Task SendNewMessageMailAsync(int userId, string text, string path);
 }

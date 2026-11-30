@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom'
 import { api, qs } from '../api'
 import { eventTitle } from '../eventText'
 import { useTr } from '../staff'
-import { money, toIsoDate, ZONE_KEY } from '../utils'
+import { EDGE_KEY, money, pickZone, stageOf, toIsoDate, ZONE_KEY, zonesOf } from '../utils'
+import FloorPlan, { FloorLegend, spotText } from '../components/FloorPlan'
 import { useMenu } from '../components/booking/GastronomySection'
 import { useExtrasCatalog } from '../components/booking/EveningDetails'
 import { StaffSignup } from './AdminEvents'
@@ -58,11 +59,30 @@ export default function PhoneBooking() {
   useEffect(() => {
     if (!b.restaurantId || !b.time) return setTables([])
     api('/api/tables/available' + qs({ restaurantId: b.restaurantId, date: b.date, time: b.time, guests: b.guests, showAll: true }))
-      .then((a) => setTables(a.tables.filter((t) => t.isFree && t.fitsGuests)))
+      // Kõik lauad: hõivatud ja liiga väikesed on näha, kuid neid valida ei saa
+      .then((a) => setTables(a.tables))
       .catch(() => setTables([]))
   }, [b.restaurantId, b.date, b.time, b.guests])
 
   const set = (f) => (e) => setB({ ...b, [f]: e.target.value })
+
+  // „Uus klient“: kas sama e-postiga klient on juba olemas? Siis broneering lisatakse tema kontole.
+  const [known, setKnown] = useState(null)
+  useEffect(() => {
+    const email = newCustomer.email.trim().toLowerCase()
+    if (!isNew || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return setKnown(null)
+    const timer = setTimeout(() => api('/api/customers' + qs({ search: email }))
+      .then((l) => setKnown(l.find((c) => c.email.toLowerCase() === email) ?? null))
+      .catch(() => setKnown(null)), 300)
+    return () => clearTimeout(timer)
+  }, [isNew, newCustomer.email])
+
+  // Laua olek plaanil ja nimekirjas: vaba / hõivatud / liiga väike / valitud
+  const [zone, setZone] = useState('Hall')
+  const tableState = (t) => (String(t.id) === String(b.tableId) ? 'selected' : !t.isFree ? 'busy' : !t.fitsGuests ? 'small' : 'free')
+  const planTables = tables.map((t) => ({ ...t, state: tableState(t) }))
+  const restaurant = restaurants.find((r) => String(r.id) === String(b.restaurantId))
+  const shownZone = pickZone(tables, zone)
 
   async function save(e) {
     e.preventDefault()
@@ -167,6 +187,14 @@ export default function PhoneBooking() {
             <>
               <label className="field">{tr('Ees- ja perekonnanimi', 'Имя и фамилия', 'Full name')}<input value={newCustomer.name} onChange={(e) => setNewCustomer({ ...newCustomer, name: e.target.value })} /></label>
               <label className="field">E-mail<input type="email" value={newCustomer.email} onChange={(e) => setNewCustomer({ ...newCustomer, email: e.target.value })} /></label>
+              {known && (
+                <p className="small known-guest">
+                  {tr('See klient on juba olemas', 'Гость с такой почтой уже есть', 'This guest already exists')}: <strong>{known.name}</strong>{known.phone ? ` · ${known.phone}` : ''}.{' '}
+                  {known.passwordSet
+                    ? tr('Broneering lisatakse tema kontole, kirjas on ainult broneering.', 'Бронь добавится в его аккаунт, в письме будет только бронь.', 'The booking is added to their account; the e-mail has only the booking.')
+                    : tr('Broneering lisatakse tema kontole, kirjas on ka link parooli loomiseks.', 'Бронь добавится в его аккаунт, в письме будет и ссылка для создания пароля.', 'The booking is added to their account; the e-mail also has a link to create a password.')}
+                </p>
+              )}
               <label className="field">{tr('Telefon', 'Телефон', 'Phone')}<input value={newCustomer.phone} onChange={(e) => setNewCustomer({ ...newCustomer, phone: e.target.value })} placeholder="+372 …" /></label>
               <label className="field">{tr('Kliendi keel (SMS ja e-kiri)', 'Язык гостя (SMS и письма)', 'Guest language (SMS and e-mail)')}
                 <select value={newCustomer.language} onChange={(e) => setNewCustomer({ ...newCustomer, language: e.target.value })}>
@@ -196,11 +224,45 @@ export default function PhoneBooking() {
           </div>
           <label className="field">
             {tr('Laud (tühi = metrdotel valib)', 'Стол (пусто = выберет метрдотель)', 'Table (empty = maître d’ chooses)')}
-            <select value={b.tableId} onChange={set('tableId')}>
-              <option value="">—</option>
-              {tables.map((t) => <option key={t.id} value={t.id}>{t.number} · {t.seats} · {tr.t(ZONE_KEY[t.location])}{t.spot ? ` · ${t.spot}` : ''}</option>)}
+            <select value={b.tableId} onChange={set('tableId')} disabled={!b.time}>
+              <option value="">{b.time ? '—' : tr('Valige enne aeg', 'Сначала выберите время', 'Choose a time first')}</option>
+              {planTables.map((t) => (
+                <option key={t.id} value={t.id} disabled={t.state === 'busy' || t.state === 'small'}>
+                  {t.number} · {t.seats} · {tr.t(ZONE_KEY[t.location])}{t.spot ? ` · ${spotText(t.spot, tr.lang)}` : ''}
+                  {t.state === 'busy' ? ` — ${tr('hõivatud', 'занят', 'taken')}` : t.state === 'small' ? ` — ${tr('liiga väike', 'мало мест', 'too small')}` : ''}
+                </option>
+              ))}
             </select>
           </label>
+          {b.time && restaurant && tables.length > 0 && (
+            <div className="phone-plan">
+              <div className="zone-tabs" role="tablist">
+                {zonesOf(tables).map((z) => (
+                  <button key={z} type="button" role="tab" aria-selected={shownZone === z} className={shownZone === z ? 'on' : ''} onClick={() => setZone(z)}>
+                    {tr.t(ZONE_KEY[z])}
+                  </button>
+                ))}
+              </div>
+              <FloorPlan
+                tables={planTables}
+                zone={shownZone}
+                bar={{ x: restaurant.barX, y: restaurant.barY, width: restaurant.barWidth, height: restaurant.barHeight }}
+                stage={stageOf(restaurant)}
+                stageLabel={tr.t('plan.stage')}
+                edgeLabel={tr.t(EDGE_KEY[shownZone])}
+                entranceLabel={shownZone === 'Upstairs' ? tr.t('booking.stairs') : tr.t('booking.entrance')}
+                barLabel={tr.t('booking.bar')}
+                seatsLabel={(n) => tr.t('booking.seats', { n })}
+                onSelect={(t) => setB({ ...b, tableId: String(t.id) === String(b.tableId) ? '' : String(t.id) })}
+              />
+              <FloorLegend items={[
+                ['free', tr('vaba', 'свободен', 'free')],
+                ['busy', tr('hõivatud', 'занят', 'taken')],
+                ['small', tr('liiga väike', 'мало мест', 'too small')],
+                ['selected', tr('valitud', 'выбран', 'selected')],
+              ]} />
+            </div>
+          )}
           <label className="field">{tr('Soovid', 'Пожелания', 'Requests')}<textarea rows={2} value={b.specialRequest} onChange={set('specialRequest')} /></label>
           <p className="small muted">{tr(
             'Personal ei maksa. Kui valite laua kliendi soovil, on laua valik 30 € (tipptunnil 18–20 40 €) – klient saab makselingi. Kui laua valib metrdotel, kinnitub broneering kohe.',

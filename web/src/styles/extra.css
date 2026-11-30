@@ -351,3 +351,12 @@ h1, h2, h3, .card-title, .big, .name { font-weight: 600; }
 @media (min-width: 1001px) {
   .details4-side .total-card { position: sticky; top: calc(var(--header-h, 88px) + var(--steps-h, 60px) + 24px); }
 }
+
+/* Kalender: päeva värv – suured värvinupud, klõps värvib kogu lahtri */
+.dn-fill { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 4px 0 14px; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
+.dn-fill-colors { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.fill-sw { width: 40px; height: 40px; border-radius: 8px; border: 2px solid transparent; background: var(--lc); cursor: pointer; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.25); }
+.fill-sw.on { border-color: var(--ink); box-shadow: 0 0 0 3px var(--paper), 0 0 0 5px var(--ink); }
+.fill-none { height: 40px; padding: 0 14px; border: 1px dashed var(--line-3); background: transparent; font: inherit; font-size: 13px; cursor: pointer; }
+.fill-none.on { border-style: solid; border-color: var(--ink); }
+

@@ -77,6 +77,9 @@ public class ReservationsController : ControllerBase
                 Message = message.FromStaff ? L.T(lang, "msg.toGuest", text) : L.T(lang, "msg.toStaff", r.CustomerName, r.StartTime.ToString("dd.MM HH:mm"), text)
             });
         }
+        // Restoran kirjutas -> kliendile ka e-kiri (nupp avab „Minu külastused“, kus on broneeringu sõnumid)
+        if (message.FromStaff && r.UserId != _current.UserId)
+            await _messenger.SendNewMessageMailAsync(r.UserId, message.Text, "/minu");
         return Ok(message);
     }
 

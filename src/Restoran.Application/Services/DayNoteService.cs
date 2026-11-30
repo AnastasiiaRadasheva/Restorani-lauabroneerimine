@@ -52,7 +52,8 @@ public interface IDayNoteService
 
 public class DayNoteService : IDayNoteService
 {
-    public static readonly string[] Colors = ["ox", "gold", "green", "blue", "grey", "important", "normal"];
+    // fill-* = kogu kalendrilahter selle värviga (personal valib päeva ja värvi)
+    public static readonly string[] Colors = ["ox", "gold", "green", "blue", "grey", "important", "normal", "fill-ox", "fill-gold", "fill-green", "fill-blue", "fill-grey"];
 
     private readonly IDayNoteRepository _notes;
     private readonly IUserRepository _users;

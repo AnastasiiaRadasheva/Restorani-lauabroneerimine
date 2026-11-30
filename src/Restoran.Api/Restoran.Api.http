@@ -30,7 +30,7 @@ Content-Type: application/json
 POST {{api}}/api/auth/register
 Content-Type: application/json
 
-{ "name": "Mari Maasikas", "email": "mari@example.com", "phone": "+372 5555 5555", "password": "Parool123!" }
+{ "name": "Kadri Lepik", "email": "kadri.lepik@example.com", "phone": "+372 5555 5555", "password": "Parool123!" }
 
 ### Minu andmed
 GET {{api}}/api/auth/me
@@ -264,7 +264,7 @@ PATCH {{api}}/api/reservations/{{reservationId}}/cancel
 Authorization: Bearer {{customerToken}}
 
 ### Kõik broneeringud (personal): filter, otsing, sortimine, leheküljed
-GET {{api}}/api/reservations?restaurantId=1&status=Active&search=jaan&sort=date&desc=true&page=1&pageSize=10
+GET {{api}}/api/reservations?restaurantId=1&status=Active&search=rasmus&sort=date&desc=true&page=1&pageSize=10
 Authorization: Bearer {{adminToken}}
 
 ### Klient ei näe kõiki broneeringuid (403)

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import CancelDialog from '../components/CancelDialog'
@@ -7,6 +8,8 @@ import { useI18n } from '../i18n'
 import { formatDate, formatTime, money, ZONE_KEY } from '../utils'
 import PreOrderEditor from '../components/PreOrderEditor'
 import EventVisits from '../components/EventVisits'
+import { useSeenMessages } from '../seenMessages'
+import { useTableSocket } from '../realtime'
 
 /** Teie külastused: tulevased (avatavad kaardid) ja varasemad. */
 export default function MyReservations({ renderExtra }) {
@@ -15,6 +18,9 @@ export default function MyReservations({ renderExtra }) {
   const [list, setList] = useState(null)
   const [error, setError] = useState('')
   const [open, setOpen] = useState(null)
+  // Maksmata broneeringu hoiatus avaneb lehe avamisel üks kord
+  const [unpaidSeen, setUnpaidSeen] = useState(false)
+  const navigate = useNavigate()
 
   function load() {
     return api('/api/reservations/my')
@@ -24,6 +30,11 @@ export default function MyReservations({ renderExtra }) {
       })
       .catch((e) => setError(e.message))
   }
+
+  // Restoran kirjutas (teade WebSocketi kaudu) – kaartidel ilmub kohe „uus vastus“
+  useTableSocket((msg) => {
+    if (msg.type === 'Notification') load()
+  })
 
   useEffect(() => {
     load().then((l) => {
@@ -36,6 +47,9 @@ export default function MyReservations({ renderExtra }) {
 
   const upcoming = list.filter(isUpcoming).sort(byStart)
   const past = list.filter((r) => !isUpcoming(r)).sort((a, b) => byStart(b, a))
+  // Maksmata (PendingPayment) broneering ei kehti enne makset – kliendile hüpikaken
+  const unpaid = upcoming.filter((r) => r.status === 'PendingPayment' && r.paymentToken)
+  const firstUnpaid = unpaid[0]
 
   return (
     <div className="visits">
@@ -47,6 +61,26 @@ export default function MyReservations({ renderExtra }) {
         </div>
 
         {error && <p className="alert alert-error">{error}</p>}
+
+        {firstUnpaid && !unpaidSeen && createPortal(
+          <div className="dialog-backdrop" role="alertdialog" aria-modal="true" aria-label={t('unpaid.title')}>
+            <div className="dialog">
+              <p className="eyebrow">{t('status.PendingPayment')}</p>
+              <p className="dialog-title">{t('unpaid.title')}</p>
+              <p className="warning">
+                {t('unpaid.text', { when: `${formatDate(new Date(firstUnpaid.startTime), locale)} ${formatTime(firstUnpaid.startTime, locale)}`, place: firstUnpaid.restaurantName })}
+                {unpaid.length > 1 && ` ${t('unpaid.more', { n: unpaid.length - 1 })}`}
+              </p>
+              <div className="actions">
+                <button className="btn btn-dark" autoFocus onClick={() => navigate(`/maksa/${firstUnpaid.paymentToken}`)}>
+                  {firstUnpaid.total > 0 ? t('pay.payBtn', { sum: money(firstUnpaid.total) }) : t('pay.confirmBtn')}
+                </button>
+                <button className="btn" onClick={() => setUnpaidSeen(true)}>{t('unpaid.later')}</button>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
 
         {/* Gastronoomilised õhtud (makstud või makset ootavad) */}
         <EventVisits justJoined={location.state?.eventJoined} />
@@ -99,7 +133,8 @@ export default function MyReservations({ renderExtra }) {
   )
 }
 
-const isUpcoming = (r) => r.status === 'Active' && new Date(r.endTime) >= new Date()
+// Tulevased: kinnitatud ja makset ootavad (maksmata broneeringul on nupp „Maksa“ ja hoiatus)
+const isUpcoming = (r) => (r.status === 'Active' || r.status === 'PendingPayment') && new Date(r.endTime) >= new Date()
 const byStart = (a, b) => new Date(a.startTime) - new Date(b.startTime)
 
 function VisitCard({ r, open, onToggle, onChanged, setError, renderExtra }) {
@@ -110,6 +145,9 @@ function VisitCard({ r, open, onToggle, onChanged, setError, renderExtra }) {
   const zone = t(ZONE_KEY[r.tableLocation])
 
   const [cancelOpen, setCancelOpen] = useState(false)
+  // „Uus vastus“ ainult siis, kui restorani sõnumit pole veel loetud
+  const seen = useSeenMessages()
+  const newReply = r.lastMessageFromStaff && r.messageCount > (seen[r.id] ?? 0)
 
   return (
     <article className={`visit${open ? ' open' : ''}${r.occasion !== 'None' ? ' important' : ''}`}>
@@ -117,7 +155,7 @@ function VisitCard({ r, open, onToggle, onChanged, setError, renderExtra }) {
         <span className="when">
           <span className="eyebrow">
             {badge} · {t(`status.${r.status}`)}
-            {r.lastMessageFromStaff && <span className="new-reply"> · {t('visits.newReply')}</span>}
+            {newReply && <span className="new-reply"> · {t('visits.newReply')}</span>}
           </span>
           <span className="big">{formatDate(r.startTime, locale)}, {formatTime(r.startTime, locale)}</span>
         </span>
@@ -174,7 +212,7 @@ function VisitCard({ r, open, onToggle, onChanged, setError, renderExtra }) {
             {r.status === 'Active' && !r.canModify && <p className="lock-note">{t('visits.locked')}</p>}
             <div className="actions">
               {r.status === 'PendingPayment' && r.paymentToken && (
-                <button className="btn btn-dark" onClick={() => navigate(`/maksa/${r.paymentToken}`)}>{t('pay.confirmBtn')}</button>
+                <button className="btn btn-dark" onClick={() => navigate(`/maksa/${r.paymentToken}`)}>{r.total > 0 ? t('pay.payBtn', { sum: money(r.total) }) : t('pay.confirmBtn')}</button>
               )}
               <button className={r.status === 'PendingPayment' ? 'btn' : 'btn btn-dark'} disabled={!r.canModify} onClick={() => navigate(`/broneering/${r.id}?muuda=1`)}>
                 {t('details.change')}
