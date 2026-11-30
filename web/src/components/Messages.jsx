@@ -2,11 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import { api } from '../api'
 import { useI18n } from '../i18n'
 import { formatTime } from '../utils'
+import { useTableSocket } from '../realtime'
+import { markSeen } from '../seenMessages'
 import QuickReplies from './QuickReplies'
 
 /**
  * Sõnumid broneeringu kohta. Klient kirjutab restoranile, personal vastab.
- * Uued sõnumid laetakse iga 20 sekundi järel.
+ * Uus sõnum ilmub kohe: teise poole sõnumi kohta tuleb WebSocketi kaudu teade (Notification) ja vestlus laetakse uuesti.
+ * Varuvariant (kui ühendus on katkenud): uuendus iga 20 sekundi järel.
  */
 export default function Messages({ reservationId, staff = false, guestName, onSent }) {
   const { t, locale } = useI18n()
@@ -16,16 +19,24 @@ export default function Messages({ reservationId, staff = false, guestName, onSe
   const [busy, setBusy] = useState(false)
   const box = useRef(null)
 
+  const load = () => api(`/api/reservations/${reservationId}/messages`).then(setList).catch((e) => setError(e.message))
+
   useEffect(() => {
-    const load = () => api(`/api/reservations/${reservationId}/messages`).then(setList).catch((e) => setError(e.message))
     load()
     const timer = setInterval(load, 20000)
     return () => clearInterval(timer)
-  }, [reservationId])
+  }, [reservationId]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Teise poole uus sõnum (või muu teade) – laeme vestluse kohe uuesti
+  useTableSocket((msg) => {
+    if (msg.type === 'Notification') load()
+  })
 
   useEffect(() => {
     if (box.current) box.current.scrollTop = box.current.scrollHeight
-  }, [list])
+    // Klient nägi vestlust – „uus vastus“ kaob, kuni restoran kirjutab uuesti
+    if (!staff && list) markSeen(reservationId, list.length)
+  }, [list]) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function send(e) {
     e.preventDefault()

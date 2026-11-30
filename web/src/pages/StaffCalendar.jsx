@@ -11,6 +11,9 @@ import { addDays, money, toIsoDate } from '../utils'
 const NOTE_COLORS = ['ox', 'gold', 'green', 'blue', 'grey']
 /** Erimärked: päev käsitsi oluliseks või tavaliseks (ei ole värviline märge). */
 const SPECIAL = ['important', 'normal']
+/** Päeva värv: kogu lahter värvitakse (märge värviga fill-…). Need ja erimärked ei ole tavalised sildid. */
+const isFill = (c) => typeof c === 'string' && c.startsWith('fill-')
+const isMeta = (c) => SPECIAL.includes(c) || isFill(c)
 const NOTE_PRESETS = [
   ['Olulised külalised', 'Важные гости', 'Important guests'],
   ['Palju külalisi', 'Много гостей', 'Busy day'],
@@ -65,7 +68,23 @@ function DayNotes({ date, restaurantId, notes, onChanged }) {
       setErr(e.message)
     }
   }
-  const regular = notes.filter((n) => !SPECIAL.includes(n.color))
+  const regular = notes.filter((n) => !isMeta(n.color))
+
+  // Päeva värv: üks klõps – kogu lahter on selle värviga; „ilma värvita“ eemaldab
+  const fillNote = notes.find((n) => isFill(n.color))
+  const fill = fillNote?.color.slice(5)
+  async function setFill(c) {
+    setErr('')
+    try {
+      if (fillNote) await api(`/api/day-notes/${fillNote.id}`, { method: 'DELETE' })
+      if (c && c !== fill) {
+        await api('/api/day-notes', { method: 'POST', body: { date, restaurantId: restaurantId ? Number(restaurantId) : null, text: tr('Päeva värv', 'Цвет дня', 'Day colour'), color: 'fill-' + c } })
+      }
+      onChanged()
+    } catch (e) {
+      setErr(e.message)
+    }
+  }
 
   const dayText = new Date(date).toLocaleDateString(tr.lang, { day: 'numeric', month: 'long' })
   return (
@@ -78,6 +97,15 @@ function DayNotes({ date, restaurantId, notes, onChanged }) {
         <button type="button" className={mark?.color === 'normal' ? 'chip small on' : 'chip small'} onClick={() => setMark('normal')}>
           {tr('Tavaline päev', 'Обычный день', 'Normal day')}
         </button>
+      </div>
+      <div className="dn-fill">
+        <span className="dn-label">{tr('Päeva värv', 'Цвет дня', 'Day colour')}</span>
+        <span className="dn-fill-colors" role="radiogroup" aria-label={tr('Päeva värv', 'Цвет дня', 'Day colour')}>
+          {NOTE_COLORS.map((c) => (
+            <button key={c} type="button" role="radio" aria-checked={fill === c} className={`fill-sw lc-${c}${fill === c ? ' on' : ''}`} onClick={() => setFill(c)} aria-label={c} title={tr('Värvi päev', 'Покрасить день', 'Colour the day')} />
+          ))}
+          <button type="button" className={`fill-none${!fill ? ' on' : ''}`} onClick={() => setFill(null)}>{tr('Ilma värvita', 'Без цвета', 'No colour')}</button>
+        </span>
       </div>
       <div className="dn-form">
         <span className="dn-label">{tr('Märge', 'Заметка', 'Note')} · {dayText}</span>
@@ -160,14 +188,14 @@ export default function StaffCalendar() {
     // Üks tähtpäevaga broneering on näha punase raami ja ◆ märgiga; silt alates kahest
     if (d.important >= 2) list.push({ key: 'imp', color: 'ox', text: tr('Olulised külalised', 'Важные гости', 'Important guests') })
     if (d.guests >= manyGuests) list.push({ key: 'many', color: 'green', text: tr('Palju külalisi', 'Много гостей', 'Busy day') })
-    for (const n of notes.filter((x) => x.date === d.date && !SPECIAL.includes(x.color))) list.push({ key: 'n' + n.id, color: n.color, text: n.text, note: true })
+    for (const n of notes.filter((x) => x.date === d.date && !isMeta(x.color))) list.push({ key: 'n' + n.id, color: n.color, text: n.text, note: true })
     return list
   }
 
   // Legendi jaoks: selle kuu märked (sama tekst + värv ühe reana, kuupäevad kõrval)
   const monthNotes = Object.values(
     notes
-      .filter((n) => new Date(n.date).getMonth() === month.getMonth() && !SPECIAL.includes(n.color))
+      .filter((n) => new Date(n.date).getMonth() === month.getMonth() && !isMeta(n.color))
       .reduce((acc, n) => {
         const key = n.color + '|' + n.text
         const day = new Date(n.date).getDate() + '.'
@@ -212,8 +240,9 @@ export default function StaffCalendar() {
               const date = new Date(d.date)
               const other = date.getMonth() !== month.getMonth()
               const labels = labelsFor(d)
-              // Personali märkega päev värvitakse tervenisti märke värvi
-              const fill = labels.find((l) => l.note)?.color
+              // Päeva värv (valitud käsitsi) või personali märke värv – kogu lahter on selle värviga
+              const dayFill = notes.find((n) => n.date === d.date && isFill(n.color))?.color.slice(5)
+              const fill = dayFill ?? labels.find((l) => l.note)?.color
               // Käsitsi märge on tähtsam kui automaatne (tähtpäevaga broneeringud)
               const mark = notes.find((n) => n.date === d.date && SPECIAL.includes(n.color))?.color
               const important = mark === 'important' || (d.important > 0 && mark !== 'normal')

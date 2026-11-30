@@ -61,7 +61,9 @@ const REPLIES = [
 
 export default function QuickReplies({ name, onPick }) {
   const tr = useTr()
-  const hello = name ? tr(`Tere, ${name}! `, `Здравствуйте, ${name}! `, `Hello ${name}! `) : ''
+  // Kui nime asemel on e-post, ei pöörduta e-postiga („Tere, kati@gmail.com!“), vaid lihtsalt „Tere!“
+  const realName = name && !name.includes('@') ? name.trim() : ''
+  const hello = realName ? tr(`Tere, ${realName}! `, `Здравствуйте, ${realName}! `, `Hello ${realName}! `) : name ? tr('Tere! ', 'Здравствуйте! ', 'Hello! ') : ''
   return (
     <div className="quick-replies">
       <span className="eyebrow">{tr('Kiirvastused', 'Быстрые ответы', 'Quick replies')}</span>

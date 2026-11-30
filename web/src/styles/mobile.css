@@ -192,3 +192,55 @@
   }
   .mobile-menu nav a.active { font-style: italic; color: var(--ox); }
 }
+
+/* ==========================================================
+   Väga kitsas telefon (kuni 380 px, nt 320 px): logo, avaploki pealkiri ja
+   pikad pealkirjad mahuvad ekraanile, midagi ei lõigata ära.
+   ========================================================== */
+@media (max-width: 380px) {
+  .logo { font-size: 20px; letter-spacing: 0.3em; padding-left: 0.3em; }
+  .header-inner { grid-template-columns: 40px minmax(0, 1fr) 40px; }
+  .hero-text { padding: 32px 18px; }
+  .hero-text .kicker { font-size: 12px; letter-spacing: 0.28em; }
+  .hero-title { font-size: 48px; letter-spacing: 0.05em; }
+  .hero-tag { font-size: 24px; }
+  .sec-head h1, .sec-head h2 { font-size: 34px; }
+  .events-head h2 { font-size: 30px; }
+  h1, h2, h3 { overflow-wrap: anywhere; hyphens: auto; }
+  .menu-thumb { width: 76px; height: 64px; }
+}
+
+/* Kitsal ekraanil ei tohi pikk tekst (e-post, pikk sõna) ega rippmenüü lehte laiemaks venitada */
+.support-grid > *, .thread-list, .thread, .phone-grid > *, .cc-row > *, .cust-list, .cust-list > * { min-width: 0; }
+.thread .small, .thread strong, .cc-row span, .cust-list .small, .cust-list strong, .msg .who, .msg span { overflow-wrap: anywhere; }
+select { max-width: 100%; }
+.phone-grid .paper { grid-template-columns: minmax(0, 1fr); }
+.phone-grid .paper > *, .dash-row > *, .paper > * { min-width: 0; }
+.dash-row span, .dash-row a { overflow-wrap: anywhere; }
+@media (max-width: 380px) { .paper { padding-left: 16px; padding-right: 16px; } }
+@media (max-width: 1280px) { .cc-row { grid-template-columns: minmax(0, 1fr) auto; } }
+
+/* Telefonis (ka mobiilibrauseri režiimis) ei tohi kaardi sisu olla kaardist laiem:
+   „Minu külastuste“ kaardi plokid ja avalehe tekst võtavad kogu laiuse, pikad pealkirjad ja nupud murduvad. */
+@media (max-width: 760px) {
+  .visit-body > * { width: 100%; max-width: 100%; min-width: 0; align-self: stretch; }
+  .visit-body .card-title, .visit-body dd, .visit-body dt { overflow-wrap: anywhere; }
+  .visit .actions { flex-wrap: wrap; }
+  .hero-text { width: 100%; max-width: 100%; }
+  .hero-text .btn, .visit .actions .btn { white-space: normal; text-align: center; }
+  .hero-cta p, .hero-text .kicker { overflow-wrap: anywhere; }
+}
+@media (max-width: 380px) {
+  article.place-card { grid-template-columns: minmax(0, 1fr); }
+  .place-card > * { min-width: 0; }
+  .place-actions .btn { white-space: normal; text-align: center; }
+  .visit-body .card-title { font-size: 24px; }
+  .hero-text .kicker { letter-spacing: 0.18em; }
+}
+
+/* Telefonis: kohtade arv laua sees väiksem kiri (laud on kitsas), avalehe restoranikaardi nupud murduvad uuele reale */
+@media (max-width: 480px) {
+  .plan-table small, .plan-table > button small { font-size: 8px; letter-spacing: 0; }
+  .place-actions { flex-wrap: wrap; row-gap: 8px; }
+}
+

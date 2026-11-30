@@ -247,7 +247,7 @@ public class BookingMessenger : IBookingMessenger
             var text = L.T(lang, "account.created") + PasswordText(user);
             if (!string.IsNullOrWhiteSpace(user.Phone)) await _sms.SendAsync(user.Phone, text);
             var html = "<html><body style=\"background:#ecedef;padding:30px\"><table width=\"560\" align=\"center\" style=\"background:#fff;padding:30px;font:15px Georgia,serif;color:#0c0d0e\"><tr><td style=\"text-align:center;letter-spacing:8px;font-size:26px\">ARGENT</td></tr>"
-                       + $"<tr><td style=\"text-align:center;padding-top:16px\">{E(L.T(lang, "hello", user.Name))}</td></tr></table></body></html>";
+                       + $"<tr><td style=\"text-align:center;padding-top:16px\">{E(Greet(lang, "hello", user.Name))}</td></tr></table></body></html>";
             await _email.SendAsync(user.Email, L.T(lang, "account.passwordSubject"), WithExtra(html, PasswordHtml(user)));
         }
         catch (Exception ex)
@@ -267,7 +267,7 @@ public class BookingMessenger : IBookingMessenger
             if (!string.IsNullOrWhiteSpace(user.Phone)) await _sms.SendAsync(user.Phone, L.T(lang, "broadcast.sms", restaurantName, when, text));
             var html = "<html><body style=\"background:#ecedef;padding:30px\"><table width=\"560\" align=\"center\" style=\"background:#fff;padding:30px;font:15px Georgia,serif;color:#0c0d0e\">"
                        + "<tr><td style=\"text-align:center;letter-spacing:8px;font-size:26px\">ARGENT</td></tr>"
-                       + $"<tr><td style=\"padding-top:16px\">{E(L.T(lang, "hello", user.Name))}</td></tr>"
+                       + $"<tr><td style=\"padding-top:16px\">{E(Greet(lang, "hello", user.Name))}</td></tr>"
                        + $"<tr><td style=\"padding-top:6px;color:#5d6266\">{E(restaurantName)} · {E(when)}</td></tr>"
                        + $"<tr><td style=\"padding:18px 0;font-size:17px;white-space:pre-line\">{E(text)}</td></tr>"
                        + $"<tr><td style=\"font:13px Georgia,serif;color:#5d6266;text-align:center\">{E(L.T(lang, "mail.questions"))}: +372 600 0000 · argent@restoran.ee</td></tr></table></body></html>";
@@ -290,7 +290,7 @@ public class BookingMessenger : IBookingMessenger
             var preview = text.Length > 300 ? text[..300].TrimEnd() + " …" : text;
             var html = "<html><body style=\"background:#ecedef;padding:30px\"><table width=\"560\" align=\"center\" style=\"background:#fff;border-top:4px solid #0c0d0e;padding:30px;font:15px Georgia,serif;color:#0c0d0e\">"
                        + "<tr><td style=\"text-align:center;letter-spacing:8px;font-size:26px\">ARGENT</td></tr>"
-                       + $"<tr><td style=\"padding-top:18px;font-size:20px\">{E(L.T(lang, "hello", user.Name))}</td></tr>"
+                       + $"<tr><td style=\"padding-top:18px;font-size:20px\">{E(Greet(lang, "hello", user.Name))}</td></tr>"
                        + $"<tr><td style=\"padding-top:8px\">{E(L.T(lang, "newmsg.lead"))}</td></tr>"
                        + $"<tr><td style=\"padding:16px 18px;margin-top:12px;background:#f4f4f2;border-left:3px solid #5a0f1c;font-style:italic;white-space:pre-line\">{E(preview)}</td></tr>"
                        + $"<tr><td style=\"padding-top:22px;text-align:center\"><a href=\"{BaseUrl}{path}\" style=\"display:inline-block;padding:14px 28px;background:#5a0f1c;color:#fff;font:600 13px Georgia,serif;letter-spacing:3px;text-decoration:none\">{E(L.T(lang, "newmsg.button"))}</a></td></tr>"
@@ -301,6 +301,16 @@ public class BookingMessenger : IBookingMessenger
         {
             _logger.LogWarning(ex, "Uue sõnumi e-kirja saatmine ebaõnnestus (kasutaja {Id})", userId);
         }
+    }
+
+    /// <summary>
+    /// Tervitus nimega („Tere, Kati!“). Kui nime asemel on e-post (või nimi puudub), jäetakse nimi välja („Tere!“),
+    /// et kirjas ei oleks „Tere, kati@gmail.com!“.
+    /// </summary>
+    private static string Greet(string? lang, string key, string? name)
+    {
+        if (!string.IsNullOrWhiteSpace(name) && !name.Contains('@')) return L.T(lang, key, name.Trim());
+        return L.T(lang, key, "\u0001").Replace(", \u0001", "").Replace(" \u0001", "").Replace("\u0001", "");
     }
 
     /// <summary>Õhtu tšekk või makselink e-kirjas (kliendi keeles).</summary>
@@ -330,7 +340,7 @@ public class BookingMessenger : IBookingMessenger
         foreach (var p in r.PreOrder) lines.Append(Row($"{p.Quantity}×", $"{L.Word(p.Name, lang)} · {p.Total:0.##} €"));
         foreach (var x in r.Extras) lines.Append(Row(L.T(lang, "mail.extra"), $"{L.Word(x.Name, lang)} · {x.Price:0.##} €"));
         if (r.SeatFee > 0) lines.Append(Row(L.T(lang, "mail.seat"), $"{r.SeatFee:0.##} €"));
-        var greeting = payLink is null ? L.T(lang, "mail.waiting", r.CustomerName) : L.T(lang, "mail.bookedFor", r.CustomerName);
+        var greeting = Greet(lang, payLink is null ? "mail.waiting" : "mail.bookedFor", r.CustomerName);
         var pay = payLink is null ? "" :
             $"<tr><td style=\"padding-top:20px;text-align:center\"><a href=\"{payLink}\" style=\"display:inline-block;padding:14px 28px;background:#5a0f1c;color:#fff;font:600 13px Georgia,serif;letter-spacing:3px;text-decoration:none\">{L.T(lang, "mail.payButton")}</a><p style=\"font:13px Georgia,serif;color:#5a0f1c\">{E(L.T(lang, "mail.payNote"))}</p></td></tr>";
 

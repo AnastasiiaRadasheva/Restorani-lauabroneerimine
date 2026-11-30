@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import AdminEvents from './AdminEvents'
 import AdminStats from './AdminStats'
@@ -9,6 +9,7 @@ import Pager from '../components/Pager'
 import StaffMessages from '../components/StaffMessages'
 import { fmtDate, fmtTime, preview, useTr, ZONE_LIST } from '../staff'
 import { addDays, money, pickZone, stageOf, toIsoDate, zonesOf } from '../utils'
+import { useTableSocket } from '../realtime'
 
 const TABS = [
   ['tables', 'Lauad', 'Столы', 'Tables'],
@@ -94,7 +95,7 @@ function Attention({ restaurantId }) {
   const [week, setWeek] = useState([])
   const [dishes, setDishes] = useState([])
 
-  useEffect(() => {
+  const load = useCallback(() => {
     const d0 = toIsoDate(new Date())
     const d7 = toIsoDate(addDays(new Date(), 7))
     api('/api/support/threads').then(setThreads).catch(() => {})
@@ -103,6 +104,22 @@ function Attention({ restaurantId }) {
     api('/api/reservations' + qs({ restaurantId, from: d0, to: d7, pageSize: 100, sort: 'date' })).then((p) => setWeek(p.items.filter((r) => r.status !== 'Cancelled'))).catch(() => {})
     api('/api/menu' + qs({ restaurantId, pageSize: 100 })).then((p) => setDishes(p.items.filter((m) => !m.isAvailable))).catch(() => {})
   }, [restaurantId])
+
+  useEffect(() => {
+    load()
+    // Varuvariant, kui WebSocket on katkenud
+    const timer = setInterval(load, 60000)
+    return () => clearInterval(timer)
+  }, [load])
+
+  // Reaalajas: uus küsimus (SupportMessage), broneeringu sõnum (teade personalile), uus või muutunud broneering –
+  // töölaua plokid uuenevad kohe. Mitu sündmust järjest = üks uuendus.
+  const reloadTimer = useRef(null)
+  useTableSocket((msg) => {
+    if (!['SupportMessage', 'Notification', 'ReservationCreated', 'TableStatusChanged'].includes(msg.type)) return
+    clearTimeout(reloadTimer.current)
+    reloadTimer.current = setTimeout(load, 300)
+  })
 
   useEffect(() => {
     if (search.trim().length < 2) return setFound([])

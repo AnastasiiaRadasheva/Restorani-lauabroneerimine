@@ -28,6 +28,22 @@ public class AuthServiceTests
         _users.Verify(u => u.AddAsync(It.IsAny<User>()), Times.Never);
     }
 
+    [Fact]
+    public async Task Register_WithEmailOfStaffCreatedAccount_TakesItOver_AndKeepsBookings()
+    {
+        // Personal broneeris telefoni teel – konto on olemas, aga parooli pole (nimi on e-post)
+        var existing = new User { Id = 12, Name = "mari@example.com", Email = "mari@example.com", PasswordSet = false, Role = UserRole.Customer };
+        _users.Setup(u => u.GetByEmailAsync("mari@example.com")).ReturnsAsync(existing);
+
+        await Service().RegisterAsync(new RegisterDto { Name = "Mari Kask", Email = "Mari@Example.com", Password = "Salasona123!" });
+
+        // Uut kontot ei looda – sama konto (ja selle broneeringud) jääb, parool on nüüd olemas ja nimi õige
+        _users.Verify(u => u.AddAsync(It.IsAny<User>()), Times.Never);
+        _users.Verify(u => u.SaveChangesAsync(), Times.Once);
+        Assert.True(existing.PasswordSet);
+        Assert.Equal("Mari Kask", existing.Name);
+    }
+
     [Theory]
     [InlineData("+372 5555 1234", "55551234", true)]
     [InlineData("00372 5555-1234", "5555 1234", true)]

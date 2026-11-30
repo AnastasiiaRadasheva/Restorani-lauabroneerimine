@@ -8,6 +8,8 @@ import { useI18n } from '../i18n'
 import { formatDate, formatTime, money, ZONE_KEY } from '../utils'
 import PreOrderEditor from '../components/PreOrderEditor'
 import EventVisits from '../components/EventVisits'
+import { useSeenMessages } from '../seenMessages'
+import { useTableSocket } from '../realtime'
 
 /** Teie külastused: tulevased (avatavad kaardid) ja varasemad. */
 export default function MyReservations({ renderExtra }) {
@@ -28,6 +30,11 @@ export default function MyReservations({ renderExtra }) {
       })
       .catch((e) => setError(e.message))
   }
+
+  // Restoran kirjutas (teade WebSocketi kaudu) – kaartidel ilmub kohe „uus vastus“
+  useTableSocket((msg) => {
+    if (msg.type === 'Notification') load()
+  })
 
   useEffect(() => {
     load().then((l) => {
@@ -138,6 +145,9 @@ function VisitCard({ r, open, onToggle, onChanged, setError, renderExtra }) {
   const zone = t(ZONE_KEY[r.tableLocation])
 
   const [cancelOpen, setCancelOpen] = useState(false)
+  // „Uus vastus“ ainult siis, kui restorani sõnumit pole veel loetud
+  const seen = useSeenMessages()
+  const newReply = r.lastMessageFromStaff && r.messageCount > (seen[r.id] ?? 0)
 
   return (
     <article className={`visit${open ? ' open' : ''}${r.occasion !== 'None' ? ' important' : ''}`}>
@@ -145,7 +155,7 @@ function VisitCard({ r, open, onToggle, onChanged, setError, renderExtra }) {
         <span className="when">
           <span className="eyebrow">
             {badge} · {t(`status.${r.status}`)}
-            {r.lastMessageFromStaff && <span className="new-reply"> · {t('visits.newReply')}</span>}
+            {newReply && <span className="new-reply"> · {t('visits.newReply')}</span>}
           </span>
           <span className="big">{formatDate(r.startTime, locale)}, {formatTime(r.startTime, locale)}</span>
         </span>
