@@ -68,6 +68,9 @@ public static class L
         // Sõnumid
         ["msg.toGuest"] = ("Argent kirjutas Teile broneeringu kohta: {0}", "Argent написал Вам по брони: {0}", "Argent wrote to you about your booking: {0}"),
         ["msg.toStaff"] = ("Uus sõnum: {0} (broneering {1}): {2}", "Новое сообщение: {0} (бронь {1}): {2}", "New message: {0} (booking {1}): {2}"),
+        ["newmsg.subject"] = ("Argent – Teile on uus sõnum", "Argent – Вам новое сообщение", "Argent – you have a new message"),
+        ["newmsg.lead"] = ("Teile on uus sõnum restoranilt Argent. Palun lugege seda:", "Вам пришло новое сообщение от ресторана Argent. Пожалуйста, прочитайте его:", "You have a new message from Argent. Please read it:"),
+        ["newmsg.button"] = ("Loe sõnumit", "Прочитать сообщение", "Read the message"),
         ["support.reply"] = ("Argent vastas Teie küsimusele: {0}", "Argent ответил на Ваш вопрос: {0}", "Argent answered your question: {0}"),
         ["staff.paid"] = ("Makstud ja kinnitatud: {0}, {1}", "Оплачено и подтверждено: {0}, {1}", "Paid and confirmed: {0}, {1}"),
         // Gastronoomiline õhtu

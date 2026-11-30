@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Restoran.Application.Interfaces;
 using Restoran.Application.Services;
 
 namespace Restoran.Api.Controllers;
@@ -12,10 +13,12 @@ namespace Restoran.Api.Controllers;
 public class SupportController : ControllerBase
 {
     private readonly ISupportService _support;
+    private readonly IBookingMessenger _messenger;
 
-    public SupportController(ISupportService support)
+    public SupportController(ISupportService support, IBookingMessenger messenger)
     {
         _support = support;
+        _messenger = messenger;
     }
 
     /// <summary>Minu vestlus administraatoriga.</summary>
@@ -59,5 +62,11 @@ public class SupportController : ControllerBase
     /// <summary>Vasta kliendile (personal).</summary>
     [Authorize(Roles = "Admin,Waiter")]
     [HttpPost("threads/{userId:int}")]
-    public async Task<ActionResult<SupportMessageDto>> Reply(int userId, NewSupportMessageDto dto) => Ok(await _support.ReplyAsync(userId, dto));
+    public async Task<ActionResult<SupportMessageDto>> Reply(int userId, NewSupportMessageDto dto)
+    {
+        var message = await _support.ReplyAsync(userId, dto);
+        // Kliendile ka e-kiri: „Teile on uus sõnum“ + nupp vestluse avamiseks
+        await _messenger.SendNewMessageMailAsync(userId, dto.Text, "/tugi");
+        return Ok(message);
+    }
 }

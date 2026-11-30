@@ -37,7 +37,7 @@ public class SmsSender : ISmsSender
         if (string.IsNullOrWhiteSpace(sid) || string.IsNullOrWhiteSpace(token) || string.IsNullOrWhiteSpace(from))
         {
             Directory.CreateDirectory(_outbox);
-            await File.WriteAllTextAsync(Path.Combine(_outbox, $"sms-{DateTime.Now:yyyyMMdd-HHmmss}-{to.TrimStart('+')}.txt"), $"Kellele: {to}\n\n{text}\n");
+            await File.WriteAllTextAsync(Path.Combine(_outbox, $"sms-{DateTime.Now:yyyyMMdd-HHmmss-fff}-{to.TrimStart('+')}.txt"), $"Kellele: {to}\n\n{text}\n");
             _logger.LogInformation("SMS (demo) → {Phone}: {Text}", to, text);
             return;
         }
@@ -113,7 +113,7 @@ public class EmailSender : IEmailSender
     private async Task<string> SaveToOutbox(string to, string html)
     {
         Directory.CreateDirectory(_outbox);
-        var file = Path.Combine(_outbox, $"email-{DateTime.Now:yyyyMMdd-HHmmss}-{to.Replace('@', '_')}.html");
+        var file = Path.Combine(_outbox, $"email-{DateTime.Now:yyyyMMdd-HHmmss-fff}-{to.Replace('@', '_')}.html");
         await File.WriteAllTextAsync(file, html);
         return file;
     }
@@ -276,6 +276,30 @@ public class BookingMessenger : IBookingMessenger
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Personali sõnumi saatmine ebaõnnestus (kasutaja {Id})", userId);
+        }
+    }
+
+    public async Task SendNewMessageMailAsync(int userId, string text, string path)
+    {
+        try
+        {
+            var user = await _users.GetByIdAsync(userId);
+            if (user is null || string.IsNullOrWhiteSpace(user.Email)) return;
+            var lang = user.Language;
+            // Eelvaade: kuni 300 märki, edasi saab lugeda saidil
+            var preview = text.Length > 300 ? text[..300].TrimEnd() + " …" : text;
+            var html = "<html><body style=\"background:#ecedef;padding:30px\"><table width=\"560\" align=\"center\" style=\"background:#fff;border-top:4px solid #0c0d0e;padding:30px;font:15px Georgia,serif;color:#0c0d0e\">"
+                       + "<tr><td style=\"text-align:center;letter-spacing:8px;font-size:26px\">ARGENT</td></tr>"
+                       + $"<tr><td style=\"padding-top:18px;font-size:20px\">{E(L.T(lang, "hello", user.Name))}</td></tr>"
+                       + $"<tr><td style=\"padding-top:8px\">{E(L.T(lang, "newmsg.lead"))}</td></tr>"
+                       + $"<tr><td style=\"padding:16px 18px;margin-top:12px;background:#f4f4f2;border-left:3px solid #5a0f1c;font-style:italic;white-space:pre-line\">{E(preview)}</td></tr>"
+                       + $"<tr><td style=\"padding-top:22px;text-align:center\"><a href=\"{BaseUrl}{path}\" style=\"display:inline-block;padding:14px 28px;background:#5a0f1c;color:#fff;font:600 13px Georgia,serif;letter-spacing:3px;text-decoration:none\">{E(L.T(lang, "newmsg.button"))}</a></td></tr>"
+                       + $"<tr><td style=\"padding-top:24px;font:13px Georgia,serif;color:#5d6266;text-align:center\">{E(L.T(lang, "mail.questions"))}: +372 600 0000 · argent@restoran.ee</td></tr></table></body></html>";
+            await _email.SendAsync(user.Email, L.T(lang, "newmsg.subject"), html);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Uue sõnumi e-kirja saatmine ebaõnnestus (kasutaja {Id})", userId);
         }
     }
 
